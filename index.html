@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LoveType U — 大学生のための恋愛タイプ16ライト診断</title>
+  <meta name="description" content="大学生活に特化した“恋愛タイプ16”ライト診断。結果保存・共有対応。近日の恋愛シミュレーターは別画面で詳細表示。" />
+  <style>
+    /* ===== リデザイン：1インスタンスのみ／学生寄りUI ===== */
+    :root{
+      --bg:#0f1115; --panel:#171a21; --panel-2:#1c212b; --text:#f6f7fb; --sub:#9aa3af; --line:#283043;
+      --accent:#5b8cff; --accent2:#b18bff;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,system-ui,Segoe UI,Roboto,Helvetica,Arial}
+
+    .topbar{position:sticky;top:0;z-index:5;background:linear-gradient(#0f1115,#0f1115ee);backdrop-filter:saturate(1.2) blur(6px);border-bottom:1px solid #151927}
+    .topbar-inner{display:flex;align-items:center;gap:10px;max-width:840px;margin:0 auto;padding:10px 16px}
+    .logo{width:24px;height:24px;border-radius:6px;background:var(--accent);display:grid;place-items:center;font-weight:800}
+    .ttl{font-size:1rem;margin:0}
+    .note{font-size:.7rem;color:var(--sub)}
+
+    .hero{max-width:840px;margin:10px auto 12px;padding:0 16px}
+    .progress{height:6px;background:#0b0e14;border:1px solid #121723;border-radius:999px;overflow:hidden}
+    .bar{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .25s}
+
+    .shell{max-width:840px;margin:0 auto;padding:16px}
+
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+    .section{padding:14px}
+
+    .q h2{font-size:1.15rem;margin:0 0 6px}
+    .q p{margin:0 0 12px;color:#d8dee9}
+    .opt{display:flex;flex-direction:column;gap:10px}
+    button.choice{appearance:none;border:1px solid var(--line);background:var(--panel-2);color:var(--text);padding:14px;border-radius:10px;text-align:left;line-height:1.6;cursor:pointer;font-size:1rem}
+    button.choice:hover{filter:brightness(1.05)}
+    button.choice:focus{outline:2px solid var(--accent);outline-offset:2px}
+
+    .grid{display:grid;gap:12px}
+    @media(min-width:720px){.grid{grid-template-columns:1.2fr 1fr}}
+
+    .btn{appearance:none;border:1px solid var(--line);background:var(--panel-2);color:var(--text);padding:10px 12px;border-radius:8px;cursor:pointer}
+    .btn.primary{border-color:transparent;background:var(--accent);color:#0a1020}
+    .badge{display:inline-block;background:#141924;border:1px solid var(--line);border-radius:999px;padding:.2rem .6rem;font-size:.85rem;margin-right:.35rem}
+
+    footer{max-width:840px;margin:12px auto 24px;padding:0 16px;color:#95a0ad;font-size:.75rem}
+
+    /* 💌 近日公開：右下の大きめチップ（別画面へ遷移） */
+    .fab{position:fixed;right:24px;bottom:28px;z-index:50}
+    .chip{font-size:1rem;padding:12px 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel-2);color:#f8f9fb;cursor:pointer;box-shadow:0 6px 18px #0008}
+
+    /* ===== 別画面（シミュレータ詳細） ===== */
+    #simuPage{display:none;max-width:840px;margin:0 auto;padding:16px}
+    #simuPage h2{margin:8px 0 8px;font-size:1.2rem}
+    #simuPage .list{margin:6px 0 0 18px}
+  </style>
+</head>
+<body>
+  <!-- Sticky topbar（注意書きはここに小さく） -->
+  <div class="topbar">
+    <div class="topbar-inner">
+      <div class="logo" aria-hidden="true">U</div>
+      <p class="ttl">LoveType U — 大学生のための恋愛タイプ16ライト診断</p>
+      <span class="note">※学内学習用。<code>querySelectorAll</code>/<code>forEach</code>/<code>localStorage</code>のみ使用</span>
+    </div>
+  </div>
+
+  <!-- Hero（進捗のみ） -->
+  <div class="hero">
+    <div class="progress" aria-hidden="true"><div id="bar" class="bar"></div></div>
+  </div>
+
+  <!-- ===== メイン診断ページ ===== -->
+  <main id="mainPage" class="shell">
+    <section id="quiz" class="card section q" aria-live="polite"></section>
+    <section id="result" class="card section" style="display:none"></section>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button id="restart" class="btn" style="display:none">もう一度</button>
+      <button id="share" class="btn primary" style="display:none">結果をシェア</button>
+      <button id="history" class="btn" style="display:none">履歴</button>
+    </div>
+  </main>
+
+  <!-- ===== 別画面：シミュレーター詳細 ===== -->
+  <section id="simuPage">
+    <div class="card section">
+      <button id="backBtn" class="btn">← 診断に戻る</button>
+      <h2>💌 近日公開：タイプ別恋愛シミュレーター</h2>
+      <p class="note" style="font-size:.9rem">大学シーン限定で、選択肢により<strong>好感度/信頼度</strong>が上下。<br>「理想的な相性」「真逆からの成長」「価値観衝突」の3ルート。各エンディング後に<strong>心理分析レポート</strong>を表示予定。</p>
+      <ul class="list">
+        <li>最小実装：3話×3エンディング → 学内テストで改善</li>
+        <li>イベントは <code>querySelectorAll()</code> と <code>forEach()</code> で管理</li>
+        <li>データはローカル保存のみ（個人情報は扱わない）</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>© 2025 LoveType U / 学内課題用。個人情報は保存しません（<code>localStorage</code>にタイプ履歴のみ）。</footer>
+
+  <!-- 💌 右下ボタン（別画面へ遷移：#simu ルーティング） -->
+  <div class="fab"><button id="openS" class="chip" title="近日公開の説明">💌 近日公開</button></div>
+
+<script>
+  // ====== ルーター：#simu で別画面表示 ======
+  const mainPage = document.getElementById('mainPage');
+  const simuPage = document.getElementById('simuPage');
+  function showPage(which){
+    if(which==='simu'){ mainPage.style.display='none'; simuPage.style.display='block'; }
+    else{ simuPage.style.display='none'; mainPage.style.display='block'; }
+  }
+  function handleRoute(){
+    if(location.hash.replace('#','')==='simu') showPage('simu');
+    else showPage('main');
+  }
+
+  document.getElementById('openS').addEventListener('click',()=>{ location.hash = 'simu'; });
+  document.getElementById('backBtn').addEventListener('click',()=>{ history.pushState({},'',location.pathname); handleRoute(); });
+  window.addEventListener('hashchange', handleRoute);
+
+  // ====== データ（大学生活に限定した12問） ======
+  const QUESTIONS = [
+    {axis:'LF', q:'新歓後のごはん選び。', a:{t:'自分が提案して店を決める', v:'L'}, b:{t:'相手の行きたい店に合わせる', v:'F'}},
+    {axis:'LF', q:'レポートの進め方。', a:{t:'自分のペースで進めたい', v:'L'}, b:{t:'相手の進度に合わせて調整', v:'F'}},
+    {axis:'LF', q:'デート当日の予定変更。', a:{t:'こちらから主導して組み直す', v:'L'}, b:{t:'相手の都合に柔軟に寄せる', v:'F'}},
+    {axis:'CA', q:'疲れている恋人への接し方。', a:{t:'自分が甘えたい・癒されたい', v:'C'}, b:{t:'相手を甘やかして支えたい', v:'A'}},
+    {axis:'CA', q:'サークル後の連絡。', a:{t:'「今日もがんばった、褒めて！」', v:'C'}, b:{t:'「おつかれ！何か手伝える？」', v:'A'}},
+    {axis:'CA', q:'プレゼン前。', a:{t:'励まして欲しい', v:'C'}, b:{t:'励ましてあげたい', v:'A'}},
+    {axis:'RP', q:'記念日の過ごし方。', a:{t:'コスパと現実性を重視', v:'R'}, b:{t:'雰囲気とサプライズを重視', v:'P'}},
+    {axis:'RP', q:'旅行計画。', a:{t:'予算と移動時間を最優先', v:'R'}, b:{t:'行きたい場所の熱量を最優先', v:'P'}},
+    {axis:'RP', q:'恋の駆け引き。', a:{t:'無理はしない・現実的に進める', v:'R'}, b:{t:'感情の波に素直に押す', v:'P'}},
+    {axis:'OE', q:'連絡のルール。', a:{t:'自由でOK。気楽にいきたい', v:'O'}, b:{t:'頻度や時間帯は決めておきたい', v:'E'}},
+    {axis:'OE', q:'課題とデートが重なった。', a:{t:'臨機応変に切り替える', v:'O'}, b:{t:'事前に合意した計画を守る', v:'E'}},
+    {axis:'OE', q:'SNSでの関係公開。', a:{t:'その時のノリで投稿する', v:'O'}, b:{t:'二人で方針を決めて運用', v:'E'}},
+  ];
+
+  const TYPE_NAMES = {
+    LCRO:'ボス猫', LCRE:'隠れベイビー', LCPO:'主役体質', LCPE:'ツンデレヤンキー',
+    LARO:'憧れの先輩', LARE:'カリスマバランサー', LAPO:'パーフェクトカメレオン', LAPE:'キャプテンライオン',
+    FCRO:'ロマンスマジシャン', FCRE:'ちゃっかりうさぎ', FCPO:'恋愛モンスター', FCPE:'忠犬ハチ公',
+    FARO:'不思議生命体', FARE:'敏腕マネージャー', FAPO:'デビル天使', FAPE:'最後の恋人'
+  };
+  const AXIS_DESC = {L:'主導的（Lead）', F:'歩調合わせ（Follow）', C:'甘えたい（Cuddly）', A:'甘えられたい（Accept）', R:'現実的（Realistic）', P:'情熱的（Passionate）', O:'楽観・自由（Optimistic）', E:'実直・まじめ（Earnest)'};
+
+  const bar = document.getElementById('bar');
+  const quizEl = document.getElementById('quiz');
+  const resultEl = document.getElementById('result');
+  const restartBtn = document.getElementById('restart');
+  const shareBtn = document.getElementById('share');
+  const histBtn = document.getElementById('history');
+
+  let idx=0; const score={L:0,F:0,C:0,A:0,R:0,P:0,O:0,E:0};
+
+  function describe(type){
+    const [LF,CA,RP,OE] = [...type];
+    return `${AXIS_DESC[LF]}／${AXIS_DESC[CA]}／${AXIS_DESC[RP]}／${AXIS_DESC[OE]}。`;
+  }
+  function render(){
+    const p = Math.round(idx/QUESTIONS.length*100); bar.style.width=p+'%';
+    if(idx>=QUESTIONS.length){ showResult(); return; }
+    const {q,a,b,axis} = QUESTIONS[idx];
+    quizEl.innerHTML = `
+      <h2>Q${idx+1}／${QUESTIONS.length}</h2>
+      <p>${q}</p>
+      <div class="opt">
+        <button class="choice" data-axis="${axis}" data-v="${a.v}">A. ${a.t}</button>
+        <button class="choice" data-axis="${axis}" data-v="${b.v}">B. ${b.t}</button>
+      </div>`;
+    quizEl.querySelectorAll('button.choice').forEach(btn=>{
+      btn.addEventListener('click',()=>{ score[btn.dataset.v]++; idx++; render(); });
+    });
+  }
+  function buildType(){
+    const LF = score.L>=score.F?'L':'F';
+    const CA = score.C>=score.A?'C':'A';
+    const RP = score.R>=score.P?'R':'P';
+    const OE = score.O>=score.E?'O':'E';
+    return LF+CA+RP+OE;
+  }
+  function tips(type){
+    const [LF,CA,RP,OE]=[...type];
+    const t1 = LF==='L'? '提案役を引き受けつつ相手の希望も確認' : '相手に合わせつつ自分の要望も言語化';
+    const t2 = CA==='C'? '弱みを見せて距離を縮める' : '相手を労って安心感を作る';
+    const t3 = RP==='R'? '現実的な範囲で計画→実行' : '熱意の共有→体験価値を設計';
+    const t4 = OE==='O'? '自由度を残し衝突を回避' : '事前合意とルールで安心感';
+    return [t1,t2,t3,t4];
+  }
+  function complement(type){
+    const opp = {L:'F',F:'L',C:'A',A:'C',R:'P',P:'R',O:'E',E:'O'};
+    return type.split('').map(ch=>opp[ch]).join('');
+  }
+  function showResult(){
+    const type = buildType();
+    const desc = describe(type);
+    const [a,b,c,d]=tips(type);
+    const comp = complement(type);
+    const nick = TYPE_NAMES[type] || '（名称未定）';
+
+    const rec = JSON.parse(localStorage.getItem('ltu_hist')||'[]');
+    rec.unshift({date:new Date().toLocaleString(), type});
+    localStorage.setItem('ltu_hist', JSON.stringify(rec.slice(0,10)));
+
+    quizEl.style.display='none';
+    resultEl.style.display='block';
+    restartBtn.style.display='inline-block';
+    shareBtn.style.display='inline-block';
+    histBtn.style.display='inline-block';
+
+    resultEl.innerHTML = `
+      <h2>結果：<span class="badge">${type}</span> — ${nick}</h2>
+      <p class="note" style="margin:4px 0 10px">${desc}</p>
+      <div class="grid">
+        <div class="card section"><strong>スコア</strong><br>
+          <span class="badge">L:${score.L}</span> <span class="badge">F:${score.F}</span>
+          <span class="badge">C:${score.C}</span> <span class="badge">A:${score.A}</span>
+          <span class="badge">R:${score.R}</span> <span class="badge">P:${score.P}</span>
+          <span class="badge">O:${score.O}</span> <span class="badge">E:${score.E}</span>
+        </div>
+        <div class="card section"><strong>大学恋愛のコツ</strong>
+          <ul style="margin:6px 0 0 18px">
+            <li>${a}</li><li>${b}</li><li>${c}</li><li>${d}</li>
+          </ul>
+          <div style="margin-top:6px" class="note">相性の例：<span class="badge">${comp}</span>（反対傾向）</div>
+        </div>
+      </div>`;
+  }
+
+  // 初期表示
+  handleRoute();
+  render();
+
+  // 操作ボタン
+  restartBtn.addEventListener('click',()=>{ idx=0; for(const k in score) score[k]=0; resultEl.style.display='none'; quizEl.style.display='block'; render(); });
+  shareBtn.addEventListener('click', async()=>{
+    const rec = JSON.parse(localStorage.getItem('ltu_hist')||'[]');
+    const latest = rec[0]? rec[0].type : buildType();
+    const text = `LoveType U 診断結果: ${latest}`;
+    if(navigator.share){ try{ await navigator.share({title:'LoveType U', text, url: location.href}); }catch(_){} }
+    else{ try{ await navigator.clipboard.writeText(text); alert('結果をコピーしました'); }catch(_){} }
+  });
+  histBtn.addEventListener('click',()=>{
+    const rec = JSON.parse(localStorage.getItem('ltu_hist')||'[]');
+    const ul = rec.map(r=>`<li>${r.date} — <strong>${r.type}</strong></li>`).join('') || '<li>まだ履歴がありません</li>';
+    resultEl.insertAdjacentHTML('beforeend', `<div class="card section"><strong>過去の結果</strong><ul style="margin:6px 0 0 18px">${ul}</ul></div>`);
+  });
+</script>
+</body>
+</html>
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LoveType U — 大学生のための恋愛タイプ16ライト診断</title>
+  <meta name="description" content="大学生活に特化した“恋愛タイプ16”ライト診断。結果保存・共有対応。近日の恋愛シミュレーターは別画面で詳細表示。" />
+  <style>
+    /* ===== リデザイン：1インスタンスのみ／学生寄りUI ===== */
+    :root{
+      --bg:#0f1115; --panel:#171a21; --panel-2:#1c212b; --text:#f6f7fb; --sub:#9aa3af; --line:#283043;
+      --accent:#5b8cff; --accent2:#b18bff;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,system-ui,Segoe UI,Roboto,Helvetica,Arial}
+
+    .topbar{position:sticky;top:0;z-index:5;background:linear-gradient(#0f1115,#0f1115ee);backdrop-filter:saturate(1.2) blur(6px);border-bottom:1px solid #151927}
+    .topbar-inner{display:flex;align-items:center;gap:10px;max-width:840px;margin:0 auto;padding:10px 16px}
+    .logo{width:24px;height:24px;border-radius:6px;background:var(--accent);display:grid;place-items:center;font-weight:800}
+    .ttl{font-size:1rem;margin:0}
+    .note{font-size:.7rem;color:var(--sub)}
+
+    .hero{max-width:840px;margin:10px auto 12px;padding:0 16px}
+    .progress{height:6px;background:#0b0e14;border:1px solid #121723;border-radius:999px;overflow:hidden}
+    .bar{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .25s}
+
+    .shell{max-width:840px;margin:0 auto;padding:16px}
+
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+    .section{padding:14px}
+
+    .q h2{font-size:1.15rem;margin:0 0 6px}
+    .q p{margin:0 0 12px;color:#d8dee9}
+    .opt{display:flex;flex-direction:column;gap:10px}
+    button.choice{appearance:none;border:1px solid var(--line);background:var(--panel-2);color:var(--text);padding:14px;border-radius:10px;text-align:left;line-height:1.6;cursor:pointer;font-size:1rem}
+    button.choice:hover{filter:brightness(1.05)}
+    button.choice:focus{outline:2px solid var(--accent);outline-offset:2px}
+
+    .grid{display:grid;gap:12px}
+    @media(min-width:720px){.grid{grid-template-columns:1.2fr 1fr}}
+
+    .btn{appearance:none;border:1px solid var(--line);background:var(--panel-2);color:var(--text);padding:10px 12px;border-radius:8px;cursor:pointer}
+    .btn.primary{border-color:transparent;background:var(--accent);color:#0a1020}
+    .badge{display:inline-block;background:#141924;border:1px solid var(--line);border-radius:999px;padding:.2rem .6rem;font-size:.85rem;margin-right:.35rem}
+
+    footer{max-width:840px;margin:12px auto 24px;padding:0 16px;color:#95a0ad;font-size:.75rem}
+
+    /* 💌 近日公開：右下の大きめチップ（別画面へ遷移） */
+    .fab{position:fixed;right:24px;bottom:28px;z-index:50}
+    .chip{font-size:1rem;padding:12px 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel-2);color:#f8f9fb;cursor:pointer;box-shadow:0 6px 18px #0008}
+
+    /* ===== 別画面（シミュレータ詳細） ===== */
+    #simuPage{display:none;max-width:840px;margin:0 auto;padding:16px}
+    #simuPage h2{margin:8px 0 8px;font-size:1.2rem}
+    #simuPage .list{margin:6px 0 0 18px}
+  </style>
+</head>
+<body>
+  <!-- Sticky topbar（注意書きはここに小さく） -->
+  <div class="topbar">
+    <div class="topbar-inner">
+      <div class="logo" aria-hidden="true">U</div>
+      <p class="ttl">LoveType U — 大学生のための恋愛タイプ16ライト診断</p>
+      <span class="note">※学内学習用。<code>querySelectorAll</code>/<code>forEach</code>/<code>localStorage</code>のみ使用</span>
+    </div>
+  </div>
+
+  <!-- Hero（進捗のみ） -->
+  <div class="hero">
+    <div class="progress" aria-hidden="true"><div id="bar" class="bar"></div></div>
+  </div>
+
+  <!-- ===== メイン診断ページ ===== -->
+  <main id="mainPage" class="shell">
+    <section id="quiz" class="card section q" aria-live="polite"></section>
+    <section id="result" class="card section" style="display:none"></section>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button id="restart" class="btn" style="display:none">もう一度</button>
+      <button id="share" class="btn primary" style="display:none">結果をシェア</button>
+      <button id="history" class="btn" style="display:none">履歴</button>
+    </div>
+  </main>
+
+  <!-- ===== 別画面：シミュレーター詳細 ===== -->
+  <section id="simuPage">
+    <div class="card section">
+      <button id="backBtn" class="btn">← 診断に戻る</button>
+      <h2>💌 近日公開：タイプ別恋愛シミュレーター</h2>
+      <p class="note" style="font-size:.9rem">大学シーン限定で、選択肢により<strong>好感度/信頼度</strong>が上下。<br>「理想的な相性」「真逆からの成長」「価値観衝突」の3ルート。各エンディング後に<strong>心理分析レポート</strong>を表示予定。</p>
+      <ul class="list">
+        <li>最小実装：3話×3エンディング → 学内テストで改善</li>
+        <li>イベントは <code>querySelectorAll()</code> と <code>forEach()</code> で管理</li>
+        <li>データはローカル保存のみ（個人情報は扱わない）</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>© 2025 LoveType U / 学内課題用。個人情報は保存しません（<code>localStorage</code>にタイプ履歴のみ）。</footer>
+
+  <!-- 💌 右下ボタン（別画面へ遷移：#simu ルーティング） -->
+  <div class="fab"><button id="openS" class="chip" title="近日公開の説明">💌 近日公開</button></div>
+
+<script>
+  // ====== ルーター：#simu で別画面表示 ======
+  const mainPage = document.getElementById('mainPage');
+  const simuPage = document.getElementById('simuPage');
+  function showPage(which){
+    if(which==='simu'){ mainPage.style.display='none'; simuPage.style.display='block'; }
+    else{ simuPage.style.display='none'; mainPage.style.display='block'; }
+  }
+  function handleRoute(){
+    if(location.hash.replace('#','')==='simu') showPage('simu');
+    else showPage('main');
+  }
+
+  document.getElementById('openS').addEventListener('click',()=>{ location.hash = 'simu'; });
+  document.getElementById('backBtn').addEventListener('click',()=>{ history.pushState({},'',location.pathname); handleRoute(); });
+  window.addEventListener('hashchange', handleRoute);
+
+  // ====== データ（大学生活に限定した12問） ======
+  const QUESTIONS = [
+    {axis:'LF', q:'新歓後のごはん選び。', a:{t:'自分が提案して店を決める', v:'L'}, b:{t:'相手の行きたい店に合わせる', v:'F'}},
+    {axis:'LF', q:'レポートの進め方。', a:{t:'自分のペースで進めたい', v:'L'}, b:{t:'相手の進度に合わせて調整', v:'F'}},
+    {axis:'LF', q:'デート当日の予定変更。', a:{t:'こちらから主導して組み直す', v:'L'}, b:{t:'相手の都合に柔軟に寄せる', v:'F'}},
+    {axis:'CA', q:'疲れている恋人への接し方。', a:{t:'自分が甘えたい・癒されたい', v:'C'}, b:{t:'相手を甘やかして支えたい', v:'A'}},
+    {axis:'CA', q:'サークル後の連絡。', a:{t:'「今日もがんばった、褒めて！」', v:'C'}, b:{t:'「おつかれ！何か手伝える？」', v:'A'}},
+    {axis:'CA', q:'プレゼン前。', a:{t:'励まして欲しい', v:'C'}, b:{t:'励ましてあげたい', v:'A'}},
+    {axis:'RP', q:'記念日の過ごし方。', a:{t:'コスパと現実性を重視', v:'R'}, b:{t:'雰囲気とサプライズを重視', v:'P'}},
+    {axis:'RP', q:'旅行計画。', a:{t:'予算と移動時間を最優先', v:'R'}, b:{t:'行きたい場所の熱量を最優先', v:'P'}},
+    {axis:'RP', q:'恋の駆け引き。', a:{t:'無理はしない・現実的に進める', v:'R'}, b:{t:'感情の波に素直に押す', v:'P'}},
+    {axis:'OE', q:'連絡のルール。', a:{t:'自由でOK。気楽にいきたい', v:'O'}, b:{t:'頻度や時間帯は決めておきたい', v:'E'}},
+    {axis:'OE', q:'課題とデートが重なった。', a:{t:'臨機応変に切り替える', v:'O'}, b:{t:'事前に合意した計画を守る', v:'E'}},
+    {axis:'OE', q:'SNSでの関係公開。', a:{t:'その時のノリで投稿する', v:'O'}, b:{t:'二人で方針を決めて運用', v:'E'}},
+  ];
+
+  const TYPE_NAMES = {
+    LCRO:'ボス猫', LCRE:'隠れベイビー', LCPO:'主役体質', LCPE:'ツンデレヤンキー',
+    LARO:'憧れの先輩', LARE:'カリスマバランサー', LAPO:'パーフェクトカメレオン', LAPE:'キャプテンライオン',
+    FCRO:'ロマンスマジシャン', FCRE:'ちゃっかりうさぎ', FCPO:'恋愛モンスター', FCPE:'忠犬ハチ公',
+    FARO:'不思議生命体', FARE:'敏腕マネージャー', FAPO:'デビル天使', FAPE:'最後の恋人'
+  };
+  const AXIS_DESC = {L:'主導的（Lead）', F:'歩調合わせ（Follow）', C:'甘えたい（Cuddly）', A:'甘えられたい（Accept）', R:'現実的（Realistic）', P:'情熱的（Passionate）', O:'楽観・自由（Optimistic）', E:'実直・まじめ（Earnest)'};
+
+  const bar = document.getElementById('bar');
+  const quizEl = document.getElementById('quiz');
+  const resultEl = document.getElementById('result');
+  const restartBtn = document.getElementById('restart');
+  const shareBtn = document.getElementById('share');
+  const histBtn = document.getElementById('history');
+
+  let idx=0; const score={L:0,F:0,C:0,A:0,R:0,P:0,O:0,E:0};
+
+  function describe(type){
+    const [LF,CA,RP,OE] = [...type];
+    return `${AXIS_DESC[LF]}／${AXIS_DESC[CA]}／${AXIS_DESC[RP]}／${AXIS_DESC[OE]}。`;
+  }
+  function render(){
+    const p = Math.round(idx/QUESTIONS.length*100); bar.style.width=p+'%';
+    if(idx>=QUESTIONS.length){ showResult(); return; }
+    const {q,a,b,axis} = QUESTIONS[idx];
+    quizEl.innerHTML = `
+      <h2>Q${idx+1}／${QUESTIONS.length}</h2>
+      <p>${q}</p>
+      <div class="opt">
+        <button class="choice" data-axis="${axis}" data-v="${a.v}">A. ${a.t}</button>
+        <button class="choice" data-axis="${axis}" data-v="${b.v}">B. ${b.t}</button>
+      </div>`;
+    quizEl.querySelectorAll('button.choice').forEach(btn=>{
+      btn.addEventListener('click',()=>{ score[btn.dataset.v]++; idx++; render(); });
+    });
+  }
+  function buildType(){
+    const LF = score.L>=score.F?'L':'F';
+    const CA = score.C>=score.A?'C':'A';
+    const RP = score.R>=score.P?'R':'P';
+    const OE = score.O>=score.E?'O':'E';
+    return LF+CA+RP+OE;
+  }
+  function tips(type){
+    const [LF,CA,RP,OE]=[...type];
+    const t1 = LF==='L'? '提案役を引き受けつつ相手の希望も確認' : '相手に合わせつつ自分の要望も言語化';
+    const t2 = CA==='C'? '弱みを見せて距離を縮める' : '相手を労って安心感を作る';
+    const t3 = RP==='R'? '現実的な範囲で計画→実行' : '熱意の共有→体験価値を設計';
+    const t4 = OE==='O'? '自由度を残し衝突を回避' : '事前合意とルールで安心感';
+    return [t1,t2,t3,t4];
+  }
+  function complement(type){
+    const opp = {L:'F',F:'L',C:'A',A:'C',R:'P',P:'R',O:'E',E:'O'};
+    return type.split('').map(ch=>opp[ch]).join('');
+  }
+  function showResult(){
+    const type = buildType();
+    const desc = describe(type);
+    const [a,b,c,d]=tips(type);
+    const comp = complement(type);
+    const nick = TYPE_NAMES[type] || '（名称未定）';
+
+    const rec = JSON.parse(localStorage.getItem('ltu_hist')||'[]');
+    rec.unshift({date:new Date().toLocaleString(), type});
+    localStorage.setItem('ltu_hist', JSON.stringify(rec.slice(0,10)));
+
+    quizEl.style.display='none';
+    resultEl.style.display='block';
+    restartBtn.style.display='inline-block';
+    shareBtn.style.display='inline-block';
+    histBtn.style.display='inline-block';
+
+    resultEl.innerHTML = `
+      <h2>結果：<span class="badge">${type}</span> — ${nick}</h2>
+      <p class="note" style="margin:4px 0 10px">${desc}</p>
+      <div class="grid">
+        <div class="card section"><strong>スコア</strong><br>
+          <span class="badge">L:${score.L}</span> <span class="badge">F:${score.F}</span>
+          <span class="badge">C:${score.C}</span> <span class="badge">A:${score.A}</span>
+          <span class="badge">R:${score.R}</span> <span class="badge">P:${score.P}</span>
+          <span class="badge">O:${score.O}</span> <span class="badge">E:${score.E}</span>
+        </div>
+        <div class="card section"><strong>大学恋愛のコツ</strong>
+          <ul style="margin:6px 0 0 18px">
+            <li>${a}</li><li>${b}</li><li>${c}</li><li>${d}</li>
+          </ul>
+          <div style="margin-top:6px" class="note">相性の例：<span class="badge">${comp}</span>（反対傾向）</div>
+        </div>
+      </div>`;
+  }
+
+  // 初期表示
+  handleRoute();
+  render();
+
+  // 操作ボタン
+  restartBtn.addEventListener('click',()=>{ idx=0; for(const k in score) score[k]=0; resultEl.style.display='none'; quizEl.style.display='block'; render(); });
+  shareBtn.addEventListener('click', async()=>{
+    const rec = JSON.parse(localStorage.getItem('ltu_hist')||'[]');
+    const latest = rec[0]? rec[0].type : buildType();
+    const text = `LoveType U 診断結果: ${latest}`;
+    if(navigator.share){ try{ await navigator.share({title:'LoveType U', text, url: location.href}); }catch(_){} }
+    else{ try{ await navigator.clipboard.writeText(text); alert('結果をコピーしました'); }catch(_){} }
+  });
+  histBtn.addEventListener('click',()=>{
+    const rec = JSON.parse(localStorage.getItem('ltu_hist')||'[]');
+    const ul = rec.map(r=>`<li>${r.date} — <strong>${r.type}</strong></li>`).join('') || '<li>まだ履歴がありません</li>';
+    resultEl.insertAdjacentHTML('beforeend', `<div class="card section"><strong>過去の結果</strong><ul style="margin:6px 0 0 18px">${ul}</ul></div>`);
+  });
+</script>
+</body>
+</html>
